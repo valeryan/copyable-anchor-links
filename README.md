@@ -4,7 +4,8 @@ Copyable Anchor Links is a WordPress plugin that automatically adds copyable anc
 
 ## Features
 * Adds copyable anchor links to headers contained in any html element with the "cal-linkable" class.
-* Supports Elementor page builder. A Toggle control is added to the advanced settings of sections and columns to enable adding the "cal-linkable" class.
+* Supports the WordPress block editor. A toggle control is added to Group, Columns, and Column blocks to enable adding the "cal-linkable" class.
+* Supports simple and hierarchical anchor modes for deep links that need parent heading context.
 
 ## Installation
 
@@ -16,23 +17,25 @@ Copyable Anchor Links is a WordPress plugin that automatically adds copyable anc
 
 4. After installation, activate the "Copyable Anchor Links" plugin.
 
-5. Ensure that Elementor is installed and activated on your WordPress site.
+## Block Editor Usage
 
-## Elementor Usage
+1. Edit a page or post using the WordPress block editor.
 
-1. Edit a page or post using the Elementor editor.
+2. Add or select a Group, Columns, or Column block.
 
-2. Add a new section or column to your layout.
+3. In the block settings sidebar, find the "Copyable Anchor Links" panel.
 
-3. In the Elementor editor, find the "Copyable Anchor Links" control in the section or column settings.
+4. Enable the "Enable Header Links" toggle to add the `cal-linkable` class to the selected container block.
 
-4. Enable the "Enable Header Links" toggle to add the `cal-linkable` class to the section or column.
+5. Choose an anchor mode:
+   - Simple uses each heading's own text.
+   - Hierarchical includes the nearest parent heading in child heading links.
 
-5. Save and publish the changes.
+6. Save and publish the changes.
 
-6. Preview or visit the published page. Headers within the section or column marked as "cal-linkable" will now have copyable anchor links.
+7. Preview or visit the published page. Headers within the marked container block will now have copyable anchor links.
 
-7. When users hover over a header, the anchor link will appear. Clicking on the anchor link will copy the link to the clipboard.
+8. When users hover over a header, the anchor link will appear. Clicking on the anchor link will copy the link to the clipboard.
 
 ## Customization
 
@@ -41,15 +44,15 @@ Copyable Anchor Links is a WordPress plugin that automatically adds copyable anc
 
 ## Compatibility
 
-Copyable Anchor Links is compatible with the latest version of WordPress and Elementor.
+Copyable Anchor Links is compatible with WordPress 6.2 and newer.
 
 ## Adding Support to Other WordPress Editor Implementations
 
-If you want to contribute to the functionality of Copyable Anchor Links try adding support for toggling the `cal-linkable` class in other WordPress editor implementations. If you're familiar with a different WordPress editor, such as Gutenberg or any other page builder, here's how you can contribute:
+If you want to contribute to the functionality of Copyable Anchor Links, try adding support for toggling the `cal-linkable` class in other WordPress editor implementations. If you're familiar with a different WordPress editor or page builder, here's how you can contribute:
 
 1. Identify the relevant hooks or filters in your WordPress editor implementation that allow adding custom controls to sections or columns.
 
-2. Add hooks to toggle the `cal-linkable` class in the editor similar to the hooks added in the Elementor implementation.
+2. Add hooks to toggle the `cal-linkable` class in the editor similar to the hooks added in the block editor implementation.
 
 5. Submit a pull request to the [Copyable Anchor Links repository](https://github.com/valerayn/copyable-anchor-links) with your changes and a description of the editor implementation you added support for.
 

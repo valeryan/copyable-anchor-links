@@ -1,3 +1,9 @@
+const CAL_HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
+const CAL_HIERARCHICAL_MODE = "hierarchical";
+const CAL_MAX_ID_LENGTH = 100;
+const CAL_PARENT_WORD_LIMIT = 4;
+const CAL_HEADING_WORD_LIMIT = 10;
+
 /**
  * Generate a sanitized ID from the header text
  * @param {string} text
@@ -5,11 +11,7 @@
  */
 function generateIdFromText(text) {
   const sanitizedText = sanitizeTitleWithDashes(text);
-  let id = sanitizedText.substring(0, 100);
-  if (id.endsWith('-')) {
-    id = id.slice(0, -1);
-  }
-  return id;
+  return limitAnchorId(sanitizedText, CAL_MAX_ID_LENGTH);
 }
 
 /**
@@ -28,6 +30,170 @@ function sanitizeTitleWithDashes(text) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
+}
+
+/**
+ * Limit an anchor ID and trim trailing separators
+ * @param {string} id
+ * @param {number} maxLength
+ * @returns {string}
+ */
+function limitAnchorId(id, maxLength) {
+  return (id || '').substring(0, maxLength).replace(/[-_]+$/g, '');
+}
+
+/**
+ * Build a map of IDs already present on the page
+ * @returns {Object}
+ */
+function collectUsedIds() {
+  var usedIds = Object.create(null);
+
+  jQuery('[id]').each(function () {
+    if (this.id) {
+      usedIds[this.id] = true;
+    }
+  });
+
+  return usedIds;
+}
+
+/**
+ * Reserve a unique anchor ID, adding a numeric suffix when needed
+ * @param {string} id
+ * @param {Object} usedIds
+ * @returns {string}
+ */
+function reserveUniqueAnchorId(id, usedIds) {
+  var baseId = limitAnchorId(id, CAL_MAX_ID_LENGTH) || 'heading';
+  var uniqueId = baseId;
+  var suffixIndex = 2;
+
+  while (usedIds[uniqueId]) {
+    var suffix = '-' + suffixIndex;
+    uniqueId = limitAnchorId(baseId, CAL_MAX_ID_LENGTH - suffix.length) + suffix;
+    suffixIndex++;
+  }
+
+  usedIds[uniqueId] = true;
+
+  return uniqueId;
+}
+
+/**
+ * Get a heading's text without any generated anchor link text
+ * @param {Object} $header
+ * @returns {string}
+ */
+function getHeaderText($header) {
+  var $headerClone = $header.clone();
+  $headerClone.find('.cal-anchor-link').remove();
+  return $headerClone.text();
+}
+
+/**
+ * Get the numeric level from a heading element
+ * @param {HTMLElement} header
+ * @returns {number}
+ */
+function getHeaderLevel(header) {
+  return parseInt(header.tagName.substring(1), 10);
+}
+
+/**
+ * Cut text at the first hierarchy delimiter
+ * @param {string} text
+ * @returns {string}
+ */
+function cutTextAtHierarchyDelimiter(text) {
+  var colonIndex = text.indexOf(':');
+  var periodIndex = text.indexOf('.');
+  var endIndex = -1;
+
+  if (colonIndex !== -1 && periodIndex !== -1) {
+    endIndex = Math.min(colonIndex, periodIndex);
+  } else if (colonIndex !== -1) {
+    endIndex = colonIndex;
+  } else if (periodIndex !== -1) {
+    endIndex = periodIndex;
+  }
+
+  return (endIndex === -1 ? text : text.substring(0, endIndex)).trim();
+}
+
+/**
+ * Limit text to a word count
+ * @param {string} text
+ * @param {number} wordLimit
+ * @returns {string}
+ */
+function limitWords(text, wordLimit) {
+  return text.trim().split(/\s+/).filter(Boolean).slice(0, wordLimit).join(' ');
+}
+
+/**
+ * Generate one sanitized segment for a hierarchical anchor ID
+ * @param {string} text
+ * @param {number} wordLimit
+ * @returns {string}
+ */
+function generateHierarchicalSegment(text, wordLimit) {
+  return sanitizeTitleWithDashes(limitWords(cutTextAtHierarchyDelimiter(text), wordLimit));
+}
+
+/**
+ * Find the nearest previous parent heading text for a heading level
+ * @param {Object} headingStack
+ * @param {number} level
+ * @returns {string}
+ */
+function findParentHeaderText(headingStack, level) {
+  for (var parentLevel = level - 1; parentLevel >= 1; parentLevel--) {
+    if (headingStack[parentLevel]) {
+      return headingStack[parentLevel];
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Track the current heading and clear child levels
+ * @param {Object} headingStack
+ * @param {number} level
+ * @param {string} text
+ */
+function updateHeadingStack(headingStack, level, text) {
+  headingStack[level] = text;
+
+  for (var childLevel = level + 1; childLevel <= 6; childLevel++) {
+    delete headingStack[childLevel];
+  }
+}
+
+/**
+ * Generate a hierarchical ID from parent and current heading text
+ * @param {string} headerText
+ * @param {string} parentText
+ * @returns {string}
+ */
+function generateHierarchicalIdFromText(headerText, parentText) {
+  var headerSegment = generateHierarchicalSegment(headerText, CAL_HEADING_WORD_LIMIT);
+  var parentSegment = parentText ? generateHierarchicalSegment(parentText, CAL_PARENT_WORD_LIMIT) : '';
+  var id = parentSegment && headerSegment ? parentSegment + '_' + headerSegment : headerSegment;
+
+  return limitAnchorId(id, CAL_MAX_ID_LENGTH);
+}
+
+/**
+ * Get headings that belong to this container rather than a nested linkable container
+ * @param {Object} $container
+ * @returns {Object}
+ */
+function getContainerHeaders($container) {
+  return $container.find(CAL_HEADING_SELECTOR).filter(function () {
+    return jQuery(this).closest('.cal-linkable')[0] === $container[0];
+  });
 }
 
 /**
@@ -66,19 +232,38 @@ function displayToast(message, type) {
  * Add anchor links to headers that are children of the .cal-linkable element
  */
 function addAnchorsToHeaders() {
-  jQuery(".cal-linkable")
-    .find("h1, h2, h3, h4, h5, h6")
-    .each(function () {
-      var headerText = jQuery(this).text();
-      var headerHash = generateIdFromText(headerText);
+  var usedIds = collectUsedIds();
+
+  jQuery(".cal-linkable").each(function () {
+    var $container = jQuery(this);
+    var anchorMode = $container.attr('data-cal-anchor-mode') === CAL_HIERARCHICAL_MODE ? CAL_HIERARCHICAL_MODE : 'simple';
+    var headingStack = Object.create(null);
+
+    getContainerHeaders($container).each(function () {
       var $header = jQuery(this);
+      var headerText = getHeaderText($header);
+      var headerHash = generateIdFromText(headerText);
+      var existingId = $header.attr('id');
       var $anchor = jQuery("<a>", {
         class: "cal-anchor-link",
-        href: "#" + headerHash,
         title: "Click to Copy",
       });
 
+      if (anchorMode === CAL_HIERARCHICAL_MODE) {
+        var headerLevel = getHeaderLevel(this);
+        var parentText = findParentHeaderText(headingStack, headerLevel);
+        headerHash = generateHierarchicalIdFromText(headerText, parentText);
+        updateHeadingStack(headingStack, headerLevel, headerText);
+      }
+
+      if (existingId) {
+        delete usedIds[existingId];
+      }
+
+      headerHash = reserveUniqueAnchorId(headerHash, usedIds);
+
       $header.attr("id", headerHash);
+      $anchor.attr("href", "#" + headerHash);
       $header.prepend($anchor);
 
       $anchor.click(function (e) {
@@ -109,6 +294,7 @@ function addAnchorsToHeaders() {
         scrollToOffset(offset);
       });
     });
+  });
 }
 
 /**
